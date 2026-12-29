@@ -1645,14 +1645,35 @@
     return wrap;
   }
 
+  // ---------------- drafts: a hand's bids or tricks, saved while still being entered ----------------
+  // round.draft = {stage: "bid" | "tricks", locked: [values in calling order], active: value on the stepper}
+  // It exists only while a stage is part-entered. Games saved by older versions don't have it.
+  function saveDraft(round, stage, locked, active){
+    round.draft = {stage: stage, locked: locked.slice(), active: active};
+    save();
+  }
+  function loadDraft(round, stage){
+    var empty = {locked: [], active: 0};
+    var d = round.draft;
+    if(!d || d.stage !== stage || !Array.isArray(d.locked) || d.locked.length >= round.order.length) return empty;
+    var valid = d.locked.concat([d.active]).every(function(v){
+      return Number.isInteger(v) && v >= 0 && v <= round.cards;
+    });
+    if(!valid) return empty;
+    var sum = d.locked.reduce(function(a,b){return a+b;}, 0);
+    if(stage === "tricks" && sum > round.cards) return empty;
+    return {locked: d.locked.slice(), active: d.active};
+  }
+
   // ---------------- deal panel: bidding stage — live call-and-response ----------------
   function renderBiddingLive(panel, roundIdx){
     var round = state.rounds[roundIdx];
     var order = round.order;
     var n = order.length;
-    var lockedBids = [];   // values locked so far, parallel to order[0..callIndex-1]
-    var callIndex = 0;
-    var activeValue = 0;
+    var draft = loadDraft(round, "bid");
+    var lockedBids = draft.locked;   // values locked so far, parallel to order[0..callIndex-1]
+    var callIndex = lockedBids.length;
+    var activeValue = draft.active;
 
     var head = document.createElement("div");
     head.className = "deal-panel-head";
@@ -1747,6 +1768,7 @@
 
       card.appendChild(buildBigStepper(activeValue, 0, maxVal, function(v){
         activeValue = v;
+        saveDraft(round, "bid", lockedBids, activeValue);
         renderActive();
       }, false));
 
@@ -1769,6 +1791,7 @@
           callIndex--;
           activeValue = lockedBids[callIndex];
           lockedBids.length = callIndex;
+          saveDraft(round, "bid", lockedBids, activeValue);
           renderAll();
         });
         footer.appendChild(backBtn);
@@ -1792,10 +1815,12 @@
           order.forEach(function(idx, i){ bidsFull[idx] = lockedBids[i]; });
           round.bids = bidsFull;
           round.status = "tricks";
+          delete round.draft;
           save();
           renderGame();
           return;
         }
+        saveDraft(round, "bid", lockedBids, activeValue);
         renderAll();
       });
       footer.appendChild(lockBtn);
@@ -1824,9 +1849,10 @@
     var round = state.rounds[roundIdx];
     var order = round.order;
     var n = order.length;
-    var lockedTricks = [];
-    var callIndex = 0;
-    var activeValue = 0;
+    var draft = loadDraft(round, "tricks");
+    var lockedTricks = draft.locked;
+    var callIndex = lockedTricks.length;
+    var activeValue = draft.active;
 
     var head = document.createElement("div");
     head.className = "deal-panel-head";
@@ -1908,6 +1934,7 @@
 
       card.appendChild(buildBigStepper(activeValue, 0, rem, function(v){
         activeValue = v;
+        saveDraft(round, "tricks", lockedTricks, activeValue);
         renderActive();
       }, isLast));
 
@@ -1930,6 +1957,7 @@
           callIndex--;
           activeValue = lockedTricks[callIndex];
           lockedTricks.length = callIndex;
+          saveDraft(round, "tricks", lockedTricks, activeValue);
           renderAll();
         });
         footer.appendChild(backBtn);
@@ -1949,10 +1977,12 @@
           round.tricks = tricksFull;
           round.status = "done";
           recomputeRoundScores(roundIdx);
+          delete round.draft;
           save();
           renderGame();
           return;
         }
+        saveDraft(round, "tricks", lockedTricks, activeValue);
         renderAll();
       });
       footer.appendChild(lockBtn);

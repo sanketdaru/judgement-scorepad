@@ -25,14 +25,11 @@ The whole app is `index.html`: HTML, CSS and plain JavaScript in one file, with 
 
 - Don't use `alert`, `confirm` or `prompt`. The app also runs in a sandboxed frame that blocks them. Use `showActionModal` or `showConfirm`.
 - Games live in `localStorage` under `judgement-games-v1`, and settings under `judgement-settings-v1`. Players have saved games, so any change to that data must still load what is already there.
+- Bids or tricks entered part-way through a hand are saved after every tap in an optional `draft` on the round, and removed when the stage is confirmed. Older saved games don't have it. Changes made while correcting a finished hand are not drafted, so they can be cancelled.
 - `#modal-overlay` must stay above the other overlays, because confirmations can open from Settings.
 - `initSetupScreen` runs on every visit to the setup screen but must attach its listeners only once.
 - Player names are typed by users. Pass them through `esc()` before putting them in `innerHTML`.
 
-## Known gap
-
-Bids or tricks entered part-way through a hand are kept only once the whole table is done. Leaving the screen before that loses them for that stage.
-
 ## Checking a change
 
-Play a short game in a browser at phone width (max hand size 2 gives three hands). Check the last bidder's limit, correcting a finished hand, reloading the page, resuming, deleting a game, Clear All Saved Games, and both themes.
+Play a short game in a browser at phone width (max hand size 2 gives three hands). Check the last bidder's limit, correcting a finished hand, reloading the page (including part-way through bids and tricks), resuming, deleting a game, Clear All Saved Games, and both themes.
