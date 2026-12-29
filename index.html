@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Free scorepad for the card game Judgement: log bids and tricks, track standings, and keep every game saved on your device.">
+<meta name="theme-color" content="#123328">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23123328'/%3E%3Ctext x='50' y='74' font-size='70' text-anchor='middle' fill='%23d8ac4e'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<title>Judgement Scorepad</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Karla:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --parchment:#f4ecd8;
+    --parchment-dim:#e9dfc4;
+    --parchment-line:#d8c9a3;
+    --card-surface:#fbf6e9;
+    --ink:#2a2018;
+    --ink-soft:#6b5f4d;
+    --felt:#123328;
+    --felt-soft:#1c4a3a;
+    --gold:#b6862f;
+    --gold-strong:#8a6720;
+    --gold-tint:#f0dfb2;
+    --on-felt:#f2e8ce;
+    --silver:#8f897c;
+    --bronze:#9a5f34;
+    --suit-red:#a63b2d;
+    --suit-red-soft:#c65b4a;
+    --danger:#a63b2d;
+    --danger-tint:#f4d9d2;
+    --focus:#8a6720;
+    --shadow:0 1px 2px rgba(30,20,5,.08),0 8px 20px -12px rgba(30,20,5,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --parchment:#0f281f;
+      --parchment-dim:#153327;
+      --parchment-line:#2b4a3c;
+      --card-surface:#173a2c;
+      --ink:#f2e9d4;
+      --ink-soft:#b9ad8e;
+      --felt:#0a1c15;
+      --felt-soft:#153327;
+      --gold:#d8ac4e;
+      --gold-strong:#e8c778;
+      --gold-tint:#3a3018;
+      --silver:#b6b0a1;
+      --bronze:#c98750;
+      --suit-red:#e08772;
+      --suit-red-soft:#e8a493;
+      --danger:#e08772;
+      --danger-tint:#3a2019;
+      --focus:#e8c778;
+      --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px -12px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"]{
+    --parchment:#0f281f;
+    --parchment-dim:#153327;
+    --parchment-line:#2b4a3c;
+    --card-surface:#173a2c;
+    --ink:#f2e9d4;
+    --ink-soft:#b9ad8e;
+    --felt:#0a1c15;
+    --felt-soft:#153327;
+    --gold:#d8ac4e;
+    --gold-strong:#e8c778;
+    --gold-tint:#3a3018;
+    --silver:#b6b0a1;
+    --bronze:#c98750;
+    --suit-red:#e08772;
+    --suit-red-soft:#e8a493;
+    --danger:#e08772;
+    --danger-tint:#3a2019;
+    --focus:#e8c778;
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px -12px rgba(0,0,0,.6);
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-size:14px;
+    background:var(--parchment);
+    color:var(--ink);
+    font-family:'Karla',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{
+    font-family:'Big Shoulders Display',system-ui,sans-serif;
+    text-transform:uppercase;
+    letter-spacing:.02em;
+    text-wrap:balance;
+    margin:0;
+  }
+  .mono{font-family:'IBM Plex Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums;}
+  button{font-family:inherit;}
+  input{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--focus); outline-offset:2px;}
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important; transition-duration:.001ms !important;}
+  }
+
+  #app{min-height:100%;}
+  [hidden]{display:none !important;}
+
+  /* ---------- shared bits ---------- */
+  .eyebrow{
+    font-size:.72rem; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--ink-soft); font-weight:600;
+  }
+  .btn{
+    appearance:none; border:none; cursor:pointer;
+    font-weight:700; letter-spacing:.02em; text-transform:uppercase; font-size:.8rem;
+    padding:.85rem 1.4rem; border-radius:3px;
+    background:var(--felt); color:var(--gold-tint);
+    box-shadow:var(--shadow);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{transform:translateY(-1px);}
+  .btn:active{transform:translateY(0);}
+  .btn.gold{background:var(--gold); color:var(--felt);}
+  .btn.ghost{
+    background:transparent; color:var(--ink-soft); box-shadow:none;
+    border:1px solid var(--parchment-line);
+  }
+  .btn.ghost:hover{color:var(--ink); border-color:var(--ink-soft);}
+  .btn:disabled{opacity:.4; cursor:not-allowed; transform:none;}
+
+  .suit-glyph{display:inline-block;}
+  .suit-red{color:var(--suit-red);}
+  .suit-ink{color:var(--ink);}
+
+  /* ---------- setup screen ---------- */
+  #setup-screen{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 50% -10%, var(--felt-soft), var(--felt) 60%);
+    display:flex; align-items:center; justify-content:center;
+    padding:2.5rem 1.25rem;
+  }
+  .setup-card{
+    width:100%; max-width:34rem;
+    background:var(--card-surface);
+    border-radius:6px;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.5);
+    padding:2.2rem 1.9rem 2rem;
+    border:1px solid var(--parchment-line);
+  }
+  .setup-head{text-align:center; margin-bottom:1.8rem;}
+  .setup-head .suits-row{
+    font-size:1.3rem; letter-spacing:.4em; margin-bottom:.6rem; color:var(--ink-soft);
+  }
+  .setup-head h1{font-size:2.6rem; line-height:1;}
+  .setup-head p{
+    margin:.55rem 0 0; color:var(--ink-soft); font-size:.92rem; max-width:26rem;
+    margin-left:auto; margin-right:auto;
+  }
+  .field-group{margin-bottom:1.5rem;}
+  .field-label{
+    display:block; font-size:.78rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--ink-soft); margin-bottom:.5rem;
+  }
+  .stepper-row{display:flex; align-items:center; gap:.9rem;}
+  .stepper-btn{
+    width:2.4rem; height:2.4rem; border-radius:50%;
+    border:1px solid var(--parchment-line); background:var(--parchment-dim);
+    color:var(--ink); font-size:1.2rem; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .stepper-btn:hover{border-color:var(--gold-strong); color:var(--gold-strong);}
+  .stepper-value{
+    font-family:'Big Shoulders Display',sans-serif; font-size:1.8rem;
+    min-width:2.2rem; text-align:center;
+  }
+  .name-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr));
+    gap:.7rem;
+  }
+  .name-input-wrap{
+    display:flex; align-items:center; gap:.55rem;
+    background:var(--parchment-dim); border:1px solid var(--parchment-line);
+    border-radius:4px; padding:.5rem .7rem;
+  }
+  .name-input-wrap .seat{
+    font-family:'Big Shoulders Display',sans-serif; color:var(--gold-strong);
+    font-size:1.05rem; width:1.2rem; text-align:center; flex:none;
+  }
+  .name-input-wrap input{
+    border:none; background:transparent; color:var(--ink); font-size:.92rem;
+    width:100%; outline:none;
+  }
+  .max-cards-row{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--parchment-dim); border:1px solid var(--parchment-line);
+    border-radius:4px; padding:.7rem .9rem;
+  }
+  .max-cards-row .hint{font-size:.78rem; color:var(--ink-soft);}
+  .max-cards-row input{
+    width:3.6rem; text-align:center; background:var(--card-surface);
+    border:1px solid var(--parchment-line); border-radius:3px; padding:.4rem;
+    font-family:'IBM Plex Mono',monospace; font-size:1rem; color:var(--ink);
+  }
+  .setup-card .btn{width:100%; margin-top:.4rem; font-size:.9rem; padding:1rem;}
+  .setup-note{
+    margin-top:1rem; font-size:.76rem; color:var(--ink-soft); text-align:center; line-height:1.5;
+  }
+
+  /* ---------- game screen ---------- */
+  #game-screen{padding-bottom:4rem;}
+  .table-header{
+    background:linear-gradient(180deg,var(--felt),var(--felt-soft));
+    color:var(--on-felt); padding:1.1rem 1.25rem 1.3rem;
+    position:sticky; top:0; z-index:5;
+    box-shadow:0 10px 24px -16px rgba(0,0,0,.6);
+  }
+  .table-header-top{
+    display:flex; align-items:center; justify-content:space-between; gap:1rem;
+    max-width:56rem; margin:0 auto;
+  }
+  .table-header-top h1{font-size:1.35rem; color:var(--on-felt); letter-spacing:.06em;}
+  .table-header .btn.ghost{
+    color:var(--on-felt); border-color:rgba(230,210,150,.35); font-size:.7rem; padding:.55rem .9rem;
+  }
+  .table-header .btn.ghost:hover{color:#fff; border-color:var(--on-felt);}
+  .status-row{
+    max-width:56rem; margin:.9rem auto 0; display:flex; flex-wrap:wrap;
+    align-items:center; gap:.6rem 1rem;
+  }
+  .round-pill{
+    font-family:'Big Shoulders Display',sans-serif; font-size:1.1rem; letter-spacing:.03em;
+  }
+  .round-pill span{color:var(--gold);}
+  .trump-badge{
+    display:flex; align-items:center; gap:.4rem; background:rgba(244,236,216,.08);
+    border:1px solid rgba(230,210,150,.25); border-radius:20px; padding:.3rem .75rem .3rem .6rem;
+    font-size:.85rem;
+  }
+  .trump-badge .glyph{font-size:1.15rem;}
+  .cards-badge{
+    font-family:'IBM Plex Mono',monospace; font-size:.78rem; letter-spacing:.03em;
+    color:var(--on-felt); opacity:.85;
+  }
+  .progress-track{
+    max-width:56rem; margin:.75rem auto 0; height:4px; border-radius:2px;
+    background:rgba(244,236,216,.15); overflow:hidden;
+  }
+  .progress-fill{height:100%; background:var(--gold); border-radius:2px; transition:width .3s ease;}
+
+  main{max-width:56rem; margin:0 auto; padding:1.5rem 1.25rem 0;}
+
+  .deal-panel{
+    background:var(--card-surface); border:1px solid var(--parchment-line);
+    border-radius:8px; box-shadow:var(--shadow); padding:1.4rem 1.3rem 1.6rem;
+    margin-bottom:1.75rem;
+  }
+  .deal-panel-head{
+    display:flex; align-items:baseline; justify-content:space-between; gap:.75rem;
+    margin-bottom:1.1rem; flex-wrap:wrap;
+  }
+  .deal-panel-head h2{font-size:1.5rem;}
+  .stage-note{font-size:.85rem; color:var(--ink-soft); max-width:24rem;}
+  .editing-flag{
+    background:var(--gold-tint); color:var(--gold-strong); font-weight:700;
+    font-size:.68rem; text-transform:uppercase; letter-spacing:.08em;
+    padding:.25rem .55rem; border-radius:3px;
+  }
+
+  /* ---------- live call-and-response entry ---------- */
+  .call-readout{margin-bottom:1.1rem;}
+  .call-readout-empty{font-size:.88rem; color:var(--ink-soft); font-style:italic;}
+  .call-readout-line{
+    display:flex; flex-wrap:wrap; gap:.5rem .6rem; margin-top:.5rem;
+  }
+  .call-chip{
+    display:inline-flex; align-items:baseline; gap:.4rem;
+    background:var(--parchment-dim); border:1px solid var(--parchment-line);
+    border-radius:20px; padding:.4rem .8rem .4rem .9rem; font-size:.95rem;
+  }
+  .call-chip .nm{font-weight:700;}
+  .call-chip .val{font-size:1.2rem; font-weight:800; color:var(--gold-strong);}
+
+  .active-call-card{
+    background:linear-gradient(160deg,var(--card-surface),var(--parchment-dim));
+    border:2px solid var(--gold); border-radius:10px;
+    padding:1.3rem 1.4rem 1.4rem; margin-bottom:1rem;
+    box-shadow:0 0 0 4px var(--gold-tint), var(--shadow);
+  }
+  .active-call-card .eyebrow{color:var(--gold-strong);}
+  .active-call-card .who{
+    display:flex; align-items:baseline; flex-wrap:wrap; gap:.55rem;
+    margin:.35rem 0 .15rem;
+  }
+  .active-call-card .who .order-num{font-size:1.15rem; color:var(--ink-soft);}
+  .active-call-card .who .nm{font-size:2.1rem; line-height:1;}
+  .closer-tag{
+    display:inline-block; background:var(--gold); color:var(--felt);
+    font-size:.66rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em;
+    padding:.25rem .55rem; border-radius:3px; vertical-align:middle;
+  }
+  .active-call-card .ref-note{font-size:.85rem; color:var(--ink-soft); margin-bottom:.3rem;}
+  .big-stepper{display:flex; align-items:center; gap:1.1rem; margin:1rem 0 .3rem;}
+  .big-stepper button{
+    width:3.3rem; height:3.3rem; border-radius:50%; flex:none;
+    border:1px solid var(--parchment-line); background:var(--card-surface);
+    font-size:1.6rem; line-height:1; cursor:pointer; color:var(--ink);
+  }
+  .big-stepper button:hover{border-color:var(--gold-strong); color:var(--gold-strong);}
+  .big-stepper button:disabled{opacity:.35; cursor:not-allowed;}
+  .big-stepper .value{
+    font-family:'Big Shoulders Display',sans-serif; font-size:3.6rem; line-height:1;
+    min-width:3.6rem; text-align:center;
+  }
+  .big-stepper .value.forced{color:var(--gold-strong);}
+  .forced-note{font-size:.78rem; color:var(--ink-soft); margin:-.1rem 0 .9rem;}
+  .active-call-card.invalid{border-color:var(--danger); box-shadow:0 0 0 4px var(--danger-tint), var(--shadow);}
+  .active-footer{
+    display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; margin-top:.5rem;
+  }
+  .active-footer .btn.gold{flex:1 1 14rem; font-size:.85rem; padding:1rem 1.3rem;}
+
+  .pending-list{display:flex; flex-direction:column; gap:.35rem;}
+  .pending-row{
+    display:flex; align-items:center; gap:.7rem; padding:.5rem .8rem;
+    border-radius:6px; opacity:.55; font-size:.85rem;
+  }
+  .pending-row .order-num{width:1.2rem; text-align:center; color:var(--ink-soft);}
+  .pending-row .nm{font-weight:600;}
+  .pending-row .note{margin-left:auto; color:var(--ink-soft); font-size:.76rem;}
+
+  /* ---------- standings podium ---------- */
+  .standings{margin-bottom:1.75rem;}
+  .standings-head{padding:1.1rem 1.3rem .9rem;}
+  .standings-head h2{font-size:1.15rem;}
+  .standings-head .eyebrow{margin-top:.15rem;}
+  .podium-row{
+    display:flex; gap:.85rem; flex-wrap:wrap; padding:0 1.3rem 1.3rem;
+  }
+  .podium-card{
+    flex:1 1 10rem; background:var(--card-surface); border:1px solid var(--parchment-line);
+    border-radius:8px; padding:1rem 1.1rem; box-shadow:var(--shadow);
+    display:flex; flex-direction:column; gap:.5rem;
+  }
+  .podium-card .rank-row{display:flex; align-items:center; gap:.55rem;}
+  .rank-badge{
+    width:2.2rem; height:2.2rem; border-radius:50%; flex:none;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Big Shoulders Display',sans-serif; font-weight:800; font-size:1.1rem;
+  }
+  .rank-badge.rank-1{background:var(--gold); color:var(--felt);}
+  .rank-badge.rank-2{background:var(--silver); color:var(--felt);}
+  .rank-badge.rank-3{background:var(--bronze); color:#fff;}
+  .podium-card .pname{
+    font-weight:700; font-size:1rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .podium-card .pscore{font-family:'IBM Plex Mono',monospace; font-size:1.7rem; font-weight:700;}
+  .podium-card.rank-1{
+    border-color:var(--gold); background:linear-gradient(160deg,var(--gold-tint),var(--card-surface));
+  }
+  .podium-card.rank-1 .pscore{color:var(--gold-strong); font-size:2rem;}
+  .podium-card.rank-2{border-color:var(--silver);}
+  .podium-card.rank-3{border-color:var(--bronze);}
+
+  .seat-list{display:flex; flex-direction:column; gap:.6rem;}
+  .seat-card{
+    display:flex; align-items:center; gap:.8rem;
+    background:var(--parchment-dim); border:1px solid var(--parchment-line);
+    border-radius:6px; padding:.65rem .85rem;
+  }
+  .seat-card.is-closer{border-color:var(--gold-strong); box-shadow:0 0 0 1px var(--gold-strong) inset;}
+  .seat-card.invalid{border-color:var(--danger); box-shadow:0 0 0 1px var(--danger) inset;}
+  .seat-order{
+    font-family:'Big Shoulders Display',sans-serif; font-size:1.1rem; color:var(--ink-soft);
+    width:1.4rem; flex:none; text-align:center;
+  }
+  .seat-name{flex:1 1 auto; min-width:0;}
+  .seat-name .nm{font-weight:700; font-size:.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .seat-name .tag{font-size:.68rem; color:var(--gold-strong); text-transform:uppercase; letter-spacing:.06em; font-weight:700;}
+  .seat-input{display:flex; align-items:center; gap:.5rem; flex:none;}
+  .seat-input .stepper-btn{width:2rem; height:2rem; font-size:1rem;}
+  .seat-input .stepper-value{font-size:1.35rem; min-width:1.8rem;}
+  .seat-total{font-size:.72rem; color:var(--ink-soft); flex:none; width:3.6rem; text-align:right;}
+
+  .panel-footer{
+    display:flex; align-items:center; justify-content:space-between; gap:1rem;
+    margin-top:1.2rem; flex-wrap:wrap;
+  }
+  .tally-readout{font-size:.85rem; color:var(--ink-soft);}
+  .tally-readout .mono{font-size:.95rem; color:var(--ink); font-weight:600;}
+  .error-msg{
+    font-size:.8rem; color:var(--danger); background:var(--danger-tint);
+    border-radius:4px; padding:.5rem .7rem; margin-top:.9rem;
+  }
+
+  .finale-banner{
+    background:linear-gradient(135deg,var(--gold-tint),var(--card-surface));
+    border:1px solid var(--gold-strong); border-radius:8px; padding:1.3rem 1.4rem;
+    margin-bottom:1.75rem; text-align:center;
+  }
+  .finale-banner .eyebrow{color:var(--gold-strong);}
+  .finale-banner h2{font-size:1.9rem; margin:.25rem 0 .3rem;}
+  .finale-banner p{margin:0; color:var(--ink-soft); font-size:.88rem;}
+
+  .ledger-wrap{
+    background:var(--card-surface); border:1px solid var(--parchment-line);
+    border-radius:8px; box-shadow:var(--shadow); overflow:hidden;
+  }
+  .ledger-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:1.1rem 1.3rem .9rem;
+  }
+  .ledger-head h2{font-size:1.15rem;}
+  .ledger-head .eyebrow{margin-top:.15rem;}
+  .ledger-scroll{overflow-x:auto; border-top:1px solid var(--parchment-line);}
+  table.ledger{border-collapse:collapse; width:100%; font-size:.82rem;}
+  table.ledger th, table.ledger td{
+    padding:.55rem .75rem; text-align:center; white-space:nowrap; border-bottom:1px solid var(--parchment-line);
+  }
+  table.ledger thead th{
+    position:sticky; top:0; background:var(--parchment-dim); font-weight:700;
+    text-transform:uppercase; font-size:.68rem; letter-spacing:.06em; color:var(--ink-soft);
+  }
+  table.ledger td.round-col, table.ledger th.round-col{
+    text-align:left; position:sticky; left:0; background:var(--card-surface);
+    box-shadow:1px 0 0 var(--parchment-line);
+  }
+  table.ledger thead th.round-col{background:var(--parchment-dim);}
+  table.ledger .cell-score{font-family:'IBM Plex Mono',monospace; font-weight:600;}
+  table.ledger .cell-bidwon{font-family:'IBM Plex Mono',monospace; color:var(--ink-soft); font-size:.74rem;}
+  table.ledger tbody tr{cursor:pointer;}
+  table.ledger tbody tr:hover td{background:var(--gold-tint);}
+  table.ledger tbody tr:hover td.round-col{background:var(--gold-tint);}
+  table.ledger tbody tr.current-round td{background:rgba(182,134,47,.12);}
+  table.ledger tfoot td{
+    font-weight:800; font-family:'IBM Plex Mono',monospace; font-size:.95rem;
+    border-top:2px solid var(--ink); border-bottom:none; background:var(--parchment-dim);
+  }
+  table.ledger tfoot td.round-col{background:var(--parchment-dim); font-family:'Big Shoulders Display',sans-serif; text-transform:uppercase; font-size:.8rem;}
+  .leader-name{color:var(--gold-strong);}
+  .trump-cell{font-size:.9rem;}
+  .empty-ledger{padding:1.6rem 1.3rem 2rem; color:var(--ink-soft); font-size:.85rem; text-align:center;}
+
+  footer.credit{
+    max-width:56rem; margin:1.5rem auto 0; padding:0 1.25rem;
+    font-size:.72rem; color:var(--ink-soft); text-align:center;
+  }
+
+  /* ---------- confirmation modal ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; z-index:20;
+    background:rgba(10,20,14,.55);
+    display:flex; align-items:center; justify-content:center;
+    padding:1.25rem;
+  }
+  #modal-overlay{z-index:30;} /* confirmations open on top of Settings */
+  .modal-card{
+    width:100%; max-width:24rem;
+    background:var(--card-surface); border:1px solid var(--parchment-line);
+    border-radius:8px; padding:1.5rem 1.5rem 1.3rem;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.55);
+  }
+  .modal-card h2{font-size:1.4rem; margin-bottom:.5rem;}
+  .modal-card p{margin:0; color:var(--ink-soft); font-size:.9rem; line-height:1.5;}
+  .modal-actions{
+    display:flex; justify-content:flex-end; gap:.7rem; margin-top:1.4rem; flex-wrap:wrap;
+  }
+  .modal-actions .btn{padding:.7rem 1.2rem; font-size:.75rem;}
+  .btn.danger{background:var(--danger); color:#fff;}
+
+  /* ---------- settings ---------- */
+  .settings-section{margin-top:1.3rem;}
+  .settings-section .field-label{margin-bottom:.6rem;}
+  .segmented{
+    display:flex; border:1px solid var(--parchment-line); border-radius:6px; overflow:hidden;
+  }
+  .seg-btn{
+    flex:1 1 0; appearance:none; border:none; background:var(--parchment-dim);
+    color:var(--ink-soft); font-family:inherit; font-weight:700; font-size:.72rem;
+    text-transform:uppercase; letter-spacing:.04em; padding:.65rem .4rem; cursor:pointer;
+    border-right:1px solid var(--parchment-line);
+  }
+  .seg-btn:last-child{border-right:none;}
+  .seg-btn.active{background:var(--gold); color:var(--felt);}
+  .btn.danger-text{
+    color:var(--danger); border-color:var(--danger); width:100%;
+  }
+  .btn.danger-text:hover{background:var(--danger-tint); color:var(--danger);}
+
+  /* ---------- how-to-play & welcome ---------- */
+  .howto-card{max-width:30rem; max-height:85vh; overflow-y:auto;}
+  .howto-body{margin-top:.9rem;}
+  .howto-section{margin-bottom:1.15rem;}
+  .howto-section:last-child{margin-bottom:0;}
+  .howto-section h3{
+    font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--gold-strong); margin-bottom:.35rem; font-family:'Karla',sans-serif;
+  }
+  .howto-section p{margin:0; font-size:.87rem; color:var(--ink); line-height:1.55;}
+  .howto-section p + p{margin-top:.4rem;}
+  .welcome-suits{
+    text-align:center; font-size:1.1rem; letter-spacing:.35em; color:var(--ink-soft); margin-bottom:.5rem;
+  }
+  #welcome-overlay .modal-card{text-align:center;}
+  #welcome-overlay .modal-actions{justify-content:center;}
+
+  .text-link-btn{
+    display:block; width:100%; appearance:none; border:none; background:transparent;
+    color:var(--gold-strong); font-family:inherit; font-weight:700; font-size:.76rem;
+    text-transform:uppercase; letter-spacing:.05em; cursor:pointer; padding:.3rem; margin-bottom:2rem;
+  }
+  .text-link-btn:hover{text-decoration:underline;}
+
+  /* ---------- closer tip ---------- */
+  .closer-tip{
+    display:flex; align-items:center; justify-content:space-between; gap:.8rem;
+    background:var(--gold-tint); border:1px solid var(--gold-strong); border-radius:6px;
+    padding:.65rem .8rem; margin:.6rem 0 1rem; font-size:.82rem; color:var(--ink); line-height:1.45;
+  }
+  .closer-tip-dismiss{
+    flex:none; appearance:none; border:1px solid var(--gold-strong); background:transparent;
+    color:var(--gold-strong); font-family:inherit; font-weight:700; font-size:.66rem;
+    text-transform:uppercase; letter-spacing:.05em; padding:.35rem .6rem; border-radius:4px; cursor:pointer;
+  }
+  .closer-tip-dismiss:hover{background:var(--gold-strong); color:var(--card-surface);}
+
+  /* ---------- home screen ---------- */
+  .table-header-top h1{flex:1 1 auto; text-align:center;}
+  .home-main{max-width:40rem; margin:0 auto; padding:1.6rem 1.25rem 3rem;}
+  .home-new-btn{width:100%; padding:1rem; font-size:.9rem; margin-bottom:.7rem;}
+  .home-list-head{margin-bottom:1rem;}
+  .home-list-head h2{font-size:1.15rem; margin-bottom:.2rem;}
+  .home-empty{
+    text-align:center; padding:2.5rem 1.5rem; color:var(--ink-soft);
+    border:1px dashed var(--parchment-line); border-radius:8px; font-size:.9rem; line-height:1.6;
+  }
+  .games-list{display:flex; flex-direction:column; gap:.8rem;}
+  .game-row{
+    display:flex; align-items:stretch; gap:.9rem;
+    background:var(--card-surface); border:1px solid var(--parchment-line);
+    border-radius:8px; padding:1rem 1.1rem; box-shadow:var(--shadow);
+    cursor:pointer;
+  }
+  .game-row:hover{border-color:var(--gold-strong);}
+  .game-row-main{flex:1 1 auto; min-width:0;}
+  .game-row-top{
+    display:flex; align-items:center; gap:.6rem; margin-bottom:.4rem; flex-wrap:wrap;
+  }
+  .status-chip{
+    font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em;
+    padding:.2rem .55rem; border-radius:10px;
+  }
+  .status-chip.status-progress{background:var(--gold-tint); color:var(--gold-strong);}
+  .status-chip.status-complete{background:var(--parchment-dim); color:var(--ink-soft);}
+  .game-date{font-size:.72rem; color:var(--ink-soft);}
+  .game-players{
+    font-weight:700; font-size:.95rem; margin-bottom:.2rem;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .game-summary{font-size:.82rem; color:var(--ink-soft);}
+  .game-row-delete{
+    flex:none; align-self:center; background:transparent; border:1px solid var(--parchment-line);
+    color:var(--ink-soft); font-family:inherit; font-size:.68rem; font-weight:700;
+    text-transform:uppercase; letter-spacing:.04em; border-radius:5px; padding:.5rem .7rem;
+    cursor:pointer;
+  }
+  .game-row-delete:hover{color:var(--danger); border-color:var(--danger);}
+  .setup-back-btn{margin-bottom:1.2rem; padding:.5rem .9rem; font-size:.7rem;}
+
+  .paused-banner{
+    background:var(--parchment-dim); border:1px dashed var(--gold-strong); border-radius:8px;
+    padding:1.1rem 1.3rem; margin-bottom:1.75rem; display:flex; align-items:center;
+    justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  }
+  .paused-banner .eyebrow{color:var(--gold-strong); margin-bottom:.3rem;}
+  .paused-banner p{margin:0; font-size:.9rem; color:var(--ink-soft);}
+  .paused-banner .btn{flex:none;}
+
+  @media (max-width:640px){
+    .seat-card{flex-wrap:wrap;}
+    .seat-total{width:auto; margin-left:auto;}
+    table.ledger{font-size:.74rem;}
+    .active-call-card .who .nm{font-size:1.7rem;}
+    .big-stepper button{width:2.9rem; height:2.9rem; font-size:1.4rem;}
+    .big-stepper .value{font-size:3rem; min-width:3rem;}
+    .podium-card{flex:1 1 8rem;}
+    .podium-card .pscore{font-size:1.4rem;}
+    .podium-card.rank-1 .pscore{font-size:1.6rem;}
+    .game-row{flex-direction:column; align-items:stretch;}
+    .game-row-delete{align-self:flex-end;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="home-screen">
+    <div class="table-header">
+      <div class="table-header-top">
+        <h1 class="display">Judgement</h1>
+        <button type="button" class="btn ghost" id="home-settings-btn">Settings</button>
+      </div>
+    </div>
+    <main class="home-main">
+      <button type="button" class="btn gold home-new-btn" id="home-new-game-btn">+ New Game</button>
+      <button type="button" class="text-link-btn" id="home-howto-btn">How Does Judgement Work? &rarr;</button>
+
+      <div class="home-list-head">
+        <h2>Your Games</h2>
+        <div class="eyebrow" id="home-list-eyebrow">Tap a game to open it</div>
+      </div>
+      <div id="games-list"></div>
+    </main>
+  </section>
+
+  <section id="setup-screen" hidden>
+    <div class="setup-card">
+      <button type="button" class="btn ghost setup-back-btn" id="setup-home-btn">‹ Home</button>
+      <div class="setup-head">
+        <div class="suits-row"><span class="suit-glyph suit-ink">&#9824;</span> <span class="suit-glyph suit-red">&#9830;</span> <span class="suit-glyph suit-ink">&#9827;</span> <span class="suit-glyph suit-red">&#9829;</span></div>
+        <h1>Judgement</h1>
+        <p>Call your hands, name your table, and let the trump turn from spades to hearts. Set up the deal below.</p>
+      </div>
+
+      <form id="setup-form">
+        <div class="field-group">
+          <span class="field-label">Players at the table</span>
+          <div class="stepper-row">
+            <button type="button" class="stepper-btn" id="players-minus" aria-label="Fewer players">&minus;</button>
+            <span class="stepper-value mono" id="players-count">4</span>
+            <button type="button" class="stepper-btn" id="players-plus" aria-label="More players">&plus;</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Name each seat</span>
+          <div class="name-grid" id="name-grid"></div>
+        </div>
+
+        <div class="field-group">
+          <div class="max-cards-row">
+            <div>
+              <span class="field-label" style="margin-bottom:.15rem;">Highest hand size</span>
+              <span class="hint" id="max-cards-hint">Cards climb from 1 up to this, then back down</span>
+            </div>
+            <input type="number" id="max-cards" min="1" max="20" inputmode="numeric">
+          </div>
+        </div>
+
+        <button type="submit" class="btn gold">Deal In &mdash; Start Game</button>
+        <p class="setup-note">Your progress is saved on this device as you play, so you can close the tab mid-game and pick the deal back up.</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="game-screen" hidden>
+    <div class="table-header">
+      <div class="table-header-top">
+        <button type="button" class="btn ghost" id="game-home-btn">‹ Home</button>
+        <h1 class="display">Judgement</h1>
+        <button type="button" class="btn ghost" id="game-settings-btn">Settings</button>
+      </div>
+      <div class="status-row">
+        <div class="round-pill" id="round-pill">Round <span>1</span> of 7</div>
+        <div class="trump-badge" id="trump-badge"><span class="glyph">&#9824;</span><span>Spades trump</span></div>
+        <div class="cards-badge" id="cards-badge">7 cards this hand</div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    </div>
+
+    <main>
+      <div id="paused-banner" hidden></div>
+      <div id="finale-banner" hidden></div>
+
+      <section class="deal-panel" id="deal-panel"></section>
+
+      <section class="standings ledger-wrap" id="standings-section" hidden></section>
+
+      <section class="ledger-wrap">
+        <div class="ledger-head">
+          <div>
+            <h2>Scorepad</h2>
+            <div class="eyebrow" id="ledger-eyebrow">Tap any round to correct it</div>
+          </div>
+        </div>
+        <div class="ledger-scroll">
+          <table class="ledger" id="ledger-table"></table>
+        </div>
+      </section>
+
+      <footer class="credit">10 + bid if you call it exactly &middot; 0 if you miss &middot; the closing bidder can never bring the table's calls to the exact hand size</footer>
+    </main>
+  </section>
+
+  <div class="modal-overlay" id="modal-overlay" hidden>
+    <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <h2 id="modal-title">Start a new game?</h2>
+      <p id="modal-body">This clears the current scorepad. There's no undo.</p>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="settings-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
+      <h2 id="settings-title">Settings</h2>
+
+      <div class="settings-section">
+        <span class="field-label">Appearance</span>
+        <div class="segmented" id="theme-segmented">
+          <button type="button" class="seg-btn" data-theme-choice="system">Match Device</button>
+          <button type="button" class="seg-btn" data-theme-choice="light">Light</button>
+          <button type="button" class="seg-btn" data-theme-choice="dark">Dark</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <span class="field-label">Help</span>
+        <button type="button" class="btn ghost" style="width:100%;" id="settings-howto-btn">How to Play</button>
+      </div>
+
+      <div class="settings-section">
+        <span class="field-label">Data</span>
+        <button type="button" class="btn ghost danger-text" id="clear-all-btn">Clear All Saved Games</button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn gold" id="settings-done-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="howto-overlay" hidden>
+    <div class="modal-card howto-card" role="dialog" aria-modal="true" aria-labelledby="howto-title" tabindex="-1">
+      <h2 id="howto-title">How to Play Judgement</h2>
+      <div class="howto-body">
+        <div class="howto-section">
+          <h3>The Deal</h3>
+          <p>Hand size climbs one card at a time, from 1 up to the table's max, then back down to 1. With a max of 7, you'd play hands of 1, 2, 3&hellip;7&hellip;3, 2, 1 &mdash; every player gets a turn dealing, and everyone sees both a tiny 1-card hand and the big one.</p>
+        </div>
+        <div class="howto-section">
+          <h3>Trump Rotates</h3>
+          <p>Each new hand, trump moves to the next suit in order: Spades &rarr; Diamonds &rarr; Clubs &rarr; Hearts, then back to Spades again. It's shown at the top of the screen so nobody has to remember whose turn it is.</p>
+        </div>
+        <div class="howto-section">
+          <h3>Bidding</h3>
+          <p>Once cards are dealt, each player calls, in turn, exactly how many tricks they think they'll win this hand &mdash; no more, no less.</p>
+        </div>
+        <div class="howto-section">
+          <h3>The Closer's Rule</h3>
+          <p>Whoever bids last can't name the number that would make every bid at the table add up to exactly the hand size. The math has to be off by at least one trick for somebody &mdash; that's what keeps every hand honest.</p>
+        </div>
+        <div class="howto-section">
+          <h3>Scoring</h3>
+          <p>Win exactly as many tricks as you bid, and you score 10 + your bid. Miss it &mdash; over or under &mdash; and you score zero for the hand. Bidding boldly pays off only when you deliver.</p>
+        </div>
+        <div class="howto-section">
+          <h3>Winning</h3>
+          <p>After the final hand (back down to 1 card), whoever has the highest total takes the table. Made a mistake logging a round? Tap any completed row in the scorepad to fix it.</p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn gold" id="howto-done-btn">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="welcome-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title" tabindex="-1">
+      <div class="welcome-suits">&#9824; &#9830; &#9827; &#9829;</div>
+      <h2 id="welcome-title">Welcome to Judgement</h2>
+      <p>A trick-and-bid card game where calling your hand exactly is the only way to score. New to the rules, or need a refresher?</p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="welcome-skip-btn">Skip &mdash; I Know the Rules</button>
+        <button type="button" class="btn gold" id="welcome-howto-btn">Show Me How to Play</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var OLD_STORAGE_KEY = "judgement-scorepad-v1";   // single-game format, pre-library
+  var GAMES_KEY = "judgement-games-v1";
+  var SETTINGS_KEY = "judgement-settings-v1";
+  var SUITS = [
+    {name:"Spade", plural:"Spades", glyph:"♠", cls:"suit-ink"},
+    {name:"Diamond", plural:"Diamonds", glyph:"♦", cls:"suit-red"},
+    {name:"Club", plural:"Clubs", glyph:"♣", cls:"suit-ink"},
+    {name:"Heart", plural:"Hearts", glyph:"♥", cls:"suit-red"}
+  ];
+
+  var ESC_MAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return ESC_MAP[c]; }); }
+
+  var games = [];            // every saved game, most-recently-updated first
+  var state = null;          // the game object currently open (a reference into `games`), or null on Home
+  var currentGameId = null;
+  var viewOnly = false;      // true = browsing an in-progress game's scores without playing it
+  var setupPlayerCount = 4;
+  var editingIndex = null;   // round index currently being re-opened for correction, or null
+  var editStep = "bid";      // "bid" or "tricks" — which panel to show while editingIndex is set
+
+  // ---------------- persistence ----------------
+  function makeId(){ return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8); }
+
+  function loadGames(){
+    try{
+      var raw = localStorage.getItem(GAMES_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(Array.isArray(parsed)) return parsed;
+      }
+    }catch(e){}
+
+    // Migrate the old single-game save, if one exists, so nobody loses an in-progress game.
+    try{
+      var oldRaw = localStorage.getItem(OLD_STORAGE_KEY);
+      if(oldRaw){
+        var oldGame = JSON.parse(oldRaw);
+        if(oldGame && oldGame.players && oldGame.rounds){
+          oldGame.id = makeId();
+          oldGame.createdAt = Date.now();
+          oldGame.updatedAt = Date.now();
+          localStorage.removeItem(OLD_STORAGE_KEY);
+          var migrated = [oldGame];
+          saveGames(migrated);
+          return migrated;
+        }
+      }
+    }catch(e){}
+
+    return [];
+  }
+
+  function saveGames(list){
+    try{ localStorage.setItem(GAMES_KEY, JSON.stringify(list)); }catch(e){}
+  }
+
+  function save(){
+    if(state) state.updatedAt = Date.now();
+    saveGames(games);
+  }
+
+  function loadSettings(){
+    try{
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && typeof parsed === "object") return parsed;
+      }
+    }catch(e){}
+    return {};
+  }
+  function saveSettings(settings){
+    try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }catch(e){}
+  }
+
+  var settings = { theme: "system" };
+
+  function applyTheme(theme){
+    settings.theme = theme;
+    if(theme === "light" || theme === "dark"){
+      document.documentElement.setAttribute("data-theme", theme);
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    saveSettings(settings);
+  }
+
+  // ---------------- game math ----------------
+  function cardsForRound(r, maxCards){
+    if(r < maxCards) return r + 1;
+    return (2*maxCards - 1) - r;
+  }
+  function totalRounds(maxCards){ return 2*maxCards - 1; }
+  function trumpForRound(r){ return SUITS[r % 4]; }
+  function bidOrderForRound(r, numPlayers){
+    var start = r % numPlayers;
+    var order = [];
+    for(var i=0;i<numPlayers;i++) order.push((start+i) % numPlayers);
+    return order;
+  }
+  function scoreFor(bid, tricks){
+    return (bid === tricks) ? (10 + bid) : 0;
+  }
+  function totalsByPlayer(){
+    var totals = state.players.map(function(){ return 0; });
+    state.rounds.forEach(function(rd){
+      if(rd.status === "done"){
+        rd.scores.forEach(function(s, i){ totals[i] += s; });
+      }
+    });
+    return totals;
+  }
+  function firstIncompleteRoundIndex(){
+    for(var i=0;i<state.rounds.length;i++){
+      if(state.rounds[i].status !== "done") return i;
+    }
+    return state.rounds.length - 1;
+  }
+
+  // ---------------- setup screen ----------------
+  var namesCache = {}; // seat index -> typed name, preserved while adjusting player count
+
+  function renderNameGrid(){
+    var grid = document.getElementById("name-grid");
+    grid.innerHTML = "";
+    for(var i=0;i<setupPlayerCount;i++){
+      var wrap = document.createElement("div");
+      wrap.className = "name-input-wrap";
+      var seat = document.createElement("span");
+      seat.className = "seat";
+      seat.textContent = (i+1);
+      var input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 18;
+      input.placeholder = "Player " + (i+1);
+      input.value = namesCache[i] || "";
+      input.dataset.seat = i;
+      input.addEventListener("input", function(e){
+        namesCache[e.target.dataset.seat] = e.target.value;
+      });
+      wrap.appendChild(seat);
+      wrap.appendChild(input);
+      grid.appendChild(wrap);
+    }
+  }
+
+  function deckCap(n){
+    return Math.max(1, Math.floor(52 / n));
+  }
+  function defaultMaxCards(n){
+    return Math.max(1, Math.min(13, deckCap(n)));
+  }
+
+  function refreshMaxCardsHint(){
+    var el = document.getElementById("max-cards-hint");
+    var input = document.getElementById("max-cards");
+    var cap = deckCap(setupPlayerCount);
+    input.min = 1;
+    input.max = cap;
+    el.textContent = "Up to " + cap + " (52 ÷ " + setupPlayerCount + ") — " + defaultMaxCards(setupPlayerCount) + " suggested";
+    if(!input.dataset.touched){
+      input.value = defaultMaxCards(setupPlayerCount);
+    } else if(parseInt(input.value,10) > cap){
+      input.value = cap;
+    }
+  }
+
+  var setupListenersAttached = false;
+
+  function initSetupScreen(){
+    // Re-render the current state every time (covers first boot AND returning
+    // here via New Game), but only ever wire up the listeners once — otherwise
+    // repeated New Game cycles would stack duplicate handlers.
+    document.getElementById("players-count").textContent = setupPlayerCount;
+    renderNameGrid();
+    refreshMaxCardsHint();
+
+    if(setupListenersAttached) return;
+    setupListenersAttached = true;
+
+    document.getElementById("players-minus").addEventListener("click", function(){
+      if(setupPlayerCount > 2){
+        setupPlayerCount--;
+        document.getElementById("players-count").textContent = setupPlayerCount;
+        renderNameGrid();
+        refreshMaxCardsHint();
+      }
+    });
+    document.getElementById("players-plus").addEventListener("click", function(){
+      if(setupPlayerCount < 8){
+        setupPlayerCount++;
+        document.getElementById("players-count").textContent = setupPlayerCount;
+        renderNameGrid();
+        refreshMaxCardsHint();
+      }
+    });
+    document.getElementById("max-cards").addEventListener("input", function(e){
+      e.target.dataset.touched = "1";
+    });
+
+    document.getElementById("setup-form").addEventListener("submit", function(e){
+      e.preventDefault();
+      var names = [];
+      for(var i=0;i<setupPlayerCount;i++){
+        var v = (namesCache[i] || "").trim();
+        names.push(v || ("Player " + (i+1)));
+      }
+      var maxCards = parseInt(document.getElementById("max-cards").value, 10);
+      if(!maxCards || maxCards < 1) maxCards = defaultMaxCards(setupPlayerCount);
+      maxCards = Math.min(maxCards, deckCap(setupPlayerCount));
+
+      startNewGame(names, maxCards);
+    });
+  }
+
+  // ---------------- starting a game ----------------
+  function startNewGame(names, maxCards){
+    var nRounds = totalRounds(maxCards);
+    var rounds = [];
+    for(var r=0;r<nRounds;r++){
+      rounds.push({
+        cards: cardsForRound(r, maxCards),
+        trumpIdx: r % 4,
+        order: bidOrderForRound(r, names.length),
+        bids: names.map(function(){ return 0; }),
+        tricks: names.map(function(){ return 0; }),
+        scores: names.map(function(){ return 0; }),
+        status: "pending" // pending -> bidding -> tricks -> done
+      });
+    }
+    rounds[0].status = "bidding";
+
+    var game = {
+      id: makeId(),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      players: names.map(function(n, i){ return {name:n, id:i}; }),
+      maxCards: maxCards,
+      rounds: rounds
+    };
+    games.unshift(game);
+    state = game;
+    currentGameId = game.id;
+    editingIndex = null;
+    viewOnly = false;
+    save();
+    showGameScreen();
+  }
+
+  function openGame(id, opts){
+    var game = games.filter(function(g){ return g.id === id; })[0];
+    if(!game) return;
+    state = game;
+    currentGameId = id;
+    editingIndex = null;
+    viewOnly = !!(opts && opts.viewOnly);
+    showGameScreen();
+  }
+
+  function deleteGame(id){
+    games = games.filter(function(g){ return g.id !== id; });
+    saveGames(games);
+    if(currentGameId === id){
+      state = null;
+      currentGameId = null;
+    }
+    renderHome();
+  }
+
+  function gameIsComplete(game){
+    return game.rounds[game.rounds.length - 1].status === "done";
+  }
+  function gameTotals(game){
+    var totals = game.players.map(function(){ return 0; });
+    game.rounds.forEach(function(rd){
+      if(rd.status === "done") rd.scores.forEach(function(s, i){ totals[i] += s; });
+    });
+    return totals;
+  }
+  function gameCurrentRoundIndex(game){
+    for(var i=0;i<game.rounds.length;i++){
+      if(game.rounds[i].status !== "done") return i;
+    }
+    return game.rounds.length - 1;
+  }
+  function formatGameDate(ts){
+    try{
+      return new Date(ts).toLocaleDateString(undefined, {month:"short", day:"numeric"}) + " · " +
+        new Date(ts).toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
+    }catch(e){ return ""; }
+  }
+
+  // ---------------- generic action modal (no native confirm()/alert() — blocked in sandboxed embeds) ----------------
+  var modalOverlay = null;
+  var modalActionsEl = null;
+  var modalLastFocus = null;
+
+  function initModal(){
+    modalOverlay = document.getElementById("modal-overlay");
+    modalActionsEl = document.getElementById("modal-actions");
+
+    modalOverlay.addEventListener("click", function(e){
+      if(e.target === modalOverlay) hideConfirm();
+    });
+    document.addEventListener("keydown", function(e){
+      if(e.key === "Escape" && !modalOverlay.hidden) hideConfirm();
+    });
+  }
+
+  // actions: [{label, kind:'gold'|'ghost'|'danger', onClick}]
+  function showActionModal(title, body, actions){
+    document.getElementById("modal-title").textContent = title;
+    document.getElementById("modal-body").textContent = body;
+    modalActionsEl.innerHTML = "";
+    var firstBtn = null;
+    actions.forEach(function(a){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn " + (a.kind || "ghost");
+      btn.textContent = a.label;
+      btn.addEventListener("click", function(){
+        hideConfirm();
+        if(a.onClick) a.onClick();
+      });
+      modalActionsEl.appendChild(btn);
+      if(!firstBtn) firstBtn = btn;
+    });
+    modalLastFocus = document.activeElement;
+    modalOverlay.hidden = false;
+    if(firstBtn) firstBtn.focus();
+  }
+
+  function showConfirm(title, body, confirmLabel, onConfirm, confirmKind){
+    showActionModal(title, body, [
+      {label:"Cancel", kind:"ghost"},
+      {label:confirmLabel, kind:confirmKind || "gold", onClick:onConfirm}
+    ]);
+  }
+
+  function hideConfirm(){
+    modalOverlay.hidden = true;
+    if(modalLastFocus && typeof modalLastFocus.focus === "function") modalLastFocus.focus();
+  }
+
+  function promptResumeOrView(game){
+    var idx = gameCurrentRoundIndex(game);
+    showActionModal(
+      "Round " + (idx+1) + " of " + game.rounds.length,
+      "This game is still in progress. Pick up where you left off, or just check the scores so far?",
+      [
+        {label:"View Scores", kind:"ghost", onClick:function(){ openGame(game.id, {viewOnly:true}); }},
+        {label:"Resume Game", kind:"gold", onClick:function(){ openGame(game.id, {viewOnly:false}); }}
+      ]
+    );
+  }
+
+  function confirmDeleteGame(game){
+    showConfirm(
+      "Delete this game?",
+      "This removes " + game.players.map(function(p){ return p.name; }).join(", ") + "'s scorepad for good. There's no undo.",
+      "Delete Game",
+      function(){ deleteGame(game.id); },
+      "danger"
+    );
+  }
+
+  function confirmClearAll(){
+    showConfirm(
+      "Clear all saved games?",
+      "This deletes every game in your library, finished or not. There's no undo.",
+      "Clear Everything",
+      function(){
+        games = [];
+        saveGames(games);
+        state = null;
+        currentGameId = null;
+        hideSettings();
+        showHomeScreen();
+      },
+      "danger"
+    );
+  }
+
+  // ---------------- settings panel ----------------
+  var settingsOverlay = null;
+
+  function initSettings(){
+    settingsOverlay = document.getElementById("settings-overlay");
+
+    document.querySelectorAll(".seg-btn").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        applyTheme(btn.dataset.themeChoice);
+        refreshThemeButtons();
+      });
+    });
+    document.getElementById("clear-all-btn").addEventListener("click", confirmClearAll);
+    document.getElementById("settings-done-btn").addEventListener("click", hideSettings);
+    settingsOverlay.addEventListener("click", function(e){
+      if(e.target === settingsOverlay) hideSettings();
+    });
+    document.addEventListener("keydown", function(e){
+      if(e.key === "Escape" && !settingsOverlay.hidden) hideSettings();
+    });
+  }
+
+  function refreshThemeButtons(){
+    document.querySelectorAll(".seg-btn").forEach(function(btn){
+      btn.classList.toggle("active", btn.dataset.themeChoice === settings.theme);
+    });
+  }
+
+  function showSettings(){
+    refreshThemeButtons();
+    settingsOverlay.hidden = false;
+  }
+  function hideSettings(){
+    settingsOverlay.hidden = true;
+  }
+
+  // ---------------- how-to-play overlay ----------------
+  var howtoOverlay = null;
+
+  function initHowTo(){
+    howtoOverlay = document.getElementById("howto-overlay");
+    document.getElementById("howto-done-btn").addEventListener("click", hideHowTo);
+    howtoOverlay.addEventListener("click", function(e){
+      if(e.target === howtoOverlay) hideHowTo();
+    });
+    document.addEventListener("keydown", function(e){
+      if(e.key === "Escape" && !howtoOverlay.hidden) hideHowTo();
+    });
+  }
+  function showHowTo(){ howtoOverlay.hidden = false; }
+  function hideHowTo(){ howtoOverlay.hidden = true; }
+
+  // ---------------- first-launch welcome overlay ----------------
+  var welcomeOverlay = null;
+
+  function initWelcome(){
+    welcomeOverlay = document.getElementById("welcome-overlay");
+    document.getElementById("welcome-skip-btn").addEventListener("click", markWelcomedAnd(hideWelcome));
+    document.getElementById("welcome-howto-btn").addEventListener("click", markWelcomedAnd(function(){
+      hideWelcome();
+      showHowTo();
+    }));
+    welcomeOverlay.addEventListener("click", function(e){
+      if(e.target === welcomeOverlay) markWelcomedAnd(hideWelcome)();
+    });
+    document.addEventListener("keydown", function(e){
+      if(e.key === "Escape" && !welcomeOverlay.hidden) markWelcomedAnd(hideWelcome)();
+    });
+  }
+  function markWelcomedAnd(fn){
+    return function(){
+      settings.welcomed = true;
+      saveSettings(settings);
+      fn();
+    };
+  }
+  function showWelcome(){ welcomeOverlay.hidden = false; }
+  function hideWelcome(){ welcomeOverlay.hidden = true; }
+
+  // ---------------- screen switching ----------------
+  function showHomeScreen(){
+    renderHome();
+    document.getElementById("home-screen").hidden = false;
+    document.getElementById("setup-screen").hidden = true;
+    document.getElementById("game-screen").hidden = true;
+  }
+  function showSetupScreen(){
+    initSetupScreen();
+    document.getElementById("home-screen").hidden = true;
+    document.getElementById("setup-screen").hidden = false;
+    document.getElementById("game-screen").hidden = true;
+  }
+  function showGameScreen(){
+    document.getElementById("home-screen").hidden = true;
+    document.getElementById("setup-screen").hidden = true;
+    document.getElementById("game-screen").hidden = false;
+    renderGame();
+  }
+
+  // ---------------- home screen (game library) ----------------
+  function renderHome(){
+    var list = document.getElementById("games-list");
+    list.innerHTML = "";
+
+    if(games.length === 0){
+      var empty = document.createElement("div");
+      empty.className = "home-empty";
+      empty.textContent = "No games yet — deal yourself in with New Game above.";
+      list.appendChild(empty);
+      return;
+    }
+
+    var sorted = games.slice().sort(function(a,b){ return (b.updatedAt||0) - (a.updatedAt||0); });
+
+    sorted.forEach(function(game){
+      var complete = gameIsComplete(game);
+      var totals = gameTotals(game);
+      var maxTotal = Math.max.apply(null, totals);
+
+      var row = document.createElement("div");
+      row.className = "game-row";
+
+      var main = document.createElement("div");
+      main.className = "game-row-main";
+
+      var top = document.createElement("div");
+      top.className = "game-row-top";
+      var chip = document.createElement("span");
+      chip.className = "status-chip " + (complete ? "status-complete" : "status-progress");
+      chip.textContent = complete ? "Complete" : "In Progress";
+      var date = document.createElement("span");
+      date.className = "game-date";
+      date.textContent = formatGameDate(game.updatedAt || game.createdAt);
+      top.appendChild(chip);
+      top.appendChild(date);
+      main.appendChild(top);
+
+      var playersEl = document.createElement("div");
+      playersEl.className = "game-players";
+      playersEl.textContent = game.players.map(function(p){ return p.name; }).join(", ");
+      main.appendChild(playersEl);
+
+      var summaryEl = document.createElement("div");
+      summaryEl.className = "game-summary";
+      if(complete){
+        var winners = game.players.filter(function(p,i){ return totals[i] === maxTotal; }).map(function(p){ return p.name; });
+        summaryEl.textContent = winners.join(" & ") + " won · " + maxTotal + " pts";
+      } else {
+        var idx = gameCurrentRoundIndex(game);
+        var leaderIdx = totals.indexOf(maxTotal);
+        summaryEl.textContent = "Round " + (idx+1) + " of " + game.rounds.length +
+          (maxTotal > 0 ? " · " + game.players[leaderIdx].name + " leads with " + maxTotal : "");
+      }
+      main.appendChild(summaryEl);
+
+      row.appendChild(main);
+
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "game-row-delete";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", function(e){
+        e.stopPropagation();
+        confirmDeleteGame(game);
+      });
+      row.appendChild(delBtn);
+
+      row.addEventListener("click", function(){
+        if(complete){
+          openGame(game.id, {viewOnly:true});
+        } else {
+          promptResumeOrView(game);
+        }
+      });
+
+      list.appendChild(row);
+    });
+  }
+
+  // ---------------- seat card (bidding / tricks input row) ----------------
+  function buildSeatCard(playerIdx, orderPos, roundIdx, mode, value, ctx){
+    // mode: "bid" or "tricks"
+    var player = state.players[playerIdx];
+    var round = state.rounds[roundIdx];
+    var card = document.createElement("div");
+    card.className = "seat-card";
+
+    var isCloser = mode === "bid" && orderPos === round.order.length - 1;
+    if(isCloser) card.classList.add("is-closer");
+
+    var maxVal = round.cards;
+    var forbidden = -1;
+    if(isCloser){
+      var sumOthers = 0;
+      round.order.forEach(function(pIdx, pos){
+        if(pos < round.order.length - 1) sumOthers += ctx.bidValues[pIdx];
+      });
+      forbidden = round.cards - sumOthers;
+    }
+
+    var invalid = isCloser && forbidden >= 0 && forbidden <= maxVal && value === forbidden;
+    if(invalid) card.classList.add("invalid");
+
+    var orderEl = document.createElement("div");
+    orderEl.className = "seat-order mono";
+    orderEl.textContent = (orderPos+1) + ".";
+    card.appendChild(orderEl);
+
+    var nameEl = document.createElement("div");
+    nameEl.className = "seat-name";
+    var nm = document.createElement("div");
+    nm.className = "nm";
+    nm.textContent = player.name;
+    nameEl.appendChild(nm);
+    if(isCloser){
+      var tag = document.createElement("div");
+      tag.className = "tag";
+      tag.textContent = "Closes the bidding";
+      nameEl.appendChild(tag);
+    }
+    card.appendChild(nameEl);
+
+    if(mode === "tricks"){
+      var bidNote = document.createElement("div");
+      bidNote.className = "seat-total mono";
+      bidNote.textContent = "bid " + round.bids[playerIdx];
+      card.appendChild(bidNote);
+    }
+
+    var inputWrap = document.createElement("div");
+    inputWrap.className = "seat-input";
+
+    var minus = document.createElement("button");
+    minus.type = "button";
+    minus.className = "stepper-btn";
+    minus.textContent = "−";
+    minus.setAttribute("aria-label", "Decrease");
+    minus.addEventListener("click", function(){
+      var v = ctx.getValue(playerIdx);
+      if(v > 0) ctx.setValue(playerIdx, v-1);
+    });
+
+    var valEl = document.createElement("span");
+    valEl.className = "stepper-value mono";
+    valEl.textContent = value;
+
+    var plus = document.createElement("button");
+    plus.type = "button";
+    plus.className = "stepper-btn";
+    plus.textContent = "+";
+    plus.setAttribute("aria-label", "Increase");
+    plus.addEventListener("click", function(){
+      var v = ctx.getValue(playerIdx);
+      if(v < maxVal) ctx.setValue(playerIdx, v+1);
+    });
+
+    inputWrap.appendChild(minus);
+    inputWrap.appendChild(valEl);
+    inputWrap.appendChild(plus);
+    card.appendChild(inputWrap);
+
+    return card;
+  }
+
+  // ---------------- deal panel: bidding stage (correction / all-at-once grid) ----------------
+  function renderBiddingEdit(panel, roundIdx){
+    var round = state.rounds[roundIdx];
+    var trump = SUITS[round.trumpIdx];
+
+    var bidValues = round.bids.slice();
+
+    var head = document.createElement("div");
+    head.className = "deal-panel-head";
+    var h2 = document.createElement("h2");
+    h2.textContent = "Call your hands";
+    head.appendChild(h2);
+    if(editingIndex !== null){
+      var flag = document.createElement("span");
+      flag.className = "editing-flag";
+      flag.textContent = "Correcting round " + (roundIdx+1);
+      head.appendChild(flag);
+    }
+    panel.appendChild(head);
+
+    var note = document.createElement("p");
+    note.className = "stage-note";
+    note.textContent = "Each of the " + round.cards + " card" + (round.cards===1?"":"s") + " goes out, then bids are called in this order. Whoever closes can't call the number that would make every bid add up to " + round.cards + ".";
+    panel.appendChild(note);
+
+    var list = document.createElement("div");
+    list.className = "seat-list";
+    panel.appendChild(list);
+
+    var ctx = {
+      bidValues: bidValues,
+      getValue: function(pIdx){ return bidValues[pIdx]; },
+      setValue: function(pIdx, v){ bidValues[pIdx] = v; rerender(); }
+    };
+
+    function rerender(){
+      list.innerHTML = "";
+      round.order.forEach(function(pIdx, pos){
+        list.appendChild(buildSeatCard(pIdx, pos, roundIdx, "bid", bidValues[pIdx], ctx));
+      });
+      refreshFooter();
+    }
+
+    var footer = document.createElement("div");
+    footer.className = "panel-footer";
+    var readout = document.createElement("div");
+    readout.className = "tally-readout";
+    var confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "btn gold";
+    confirmBtn.textContent = editingIndex !== null ? "Save Bids" : "Confirm Bids →";
+    footer.appendChild(readout);
+    footer.appendChild(confirmBtn);
+    panel.appendChild(footer);
+
+    var errorBox = null;
+
+    function closerInfo(){
+      var closerPos = round.order.length - 1;
+      var closerIdx = round.order[closerPos];
+      var sumOthers = 0;
+      round.order.forEach(function(pIdx, pos){
+        if(pos < closerPos) sumOthers += bidValues[pIdx];
+      });
+      var forbidden = round.cards - sumOthers;
+      var isInvalid = forbidden >= 0 && forbidden <= round.cards && bidValues[closerIdx] === forbidden;
+      return {closerIdx:closerIdx, forbidden:forbidden, isInvalid:isInvalid};
+    }
+
+    function refreshFooter(){
+      var sum = bidValues.reduce(function(a,b){return a+b;}, 0);
+      readout.innerHTML = 'Bids called: <span class="mono">' + sum + '</span>';
+      var info = closerInfo();
+      if(errorBox){ errorBox.remove(); errorBox = null; }
+      if(info.isInvalid && info.forbidden >= 0 && info.forbidden <= round.cards){
+        errorBox = document.createElement("div");
+        errorBox.className = "error-msg";
+        errorBox.textContent = state.players[info.closerIdx].name + " can't call " + info.forbidden + " — the table's bids would land exactly on " + round.cards + ". Choose a different number.";
+        panel.appendChild(errorBox);
+      }
+      confirmBtn.disabled = info.isInvalid;
+    }
+
+    confirmBtn.addEventListener("click", function(){
+      round.bids = bidValues.slice();
+      if(editingIndex !== null){
+        recomputeRoundScores(roundIdx);
+        editStep = "tricks";
+      } else {
+        round.status = "tricks";
+      }
+      save();
+      renderGame();
+    });
+
+    rerender();
+  }
+
+  // ---------------- deal panel: tricks stage (correction / all-at-once grid) ----------------
+  function renderTricksEdit(panel, roundIdx){
+    var round = state.rounds[roundIdx];
+    var trickValues = round.tricks.slice();
+
+    var head = document.createElement("div");
+    head.className = "deal-panel-head";
+    var h2 = document.createElement("h2");
+    h2.textContent = "Log the tricks won";
+    head.appendChild(h2);
+    if(editingIndex !== null){
+      var flag = document.createElement("span");
+      flag.className = "editing-flag";
+      flag.textContent = "Correcting round " + (roundIdx+1);
+      head.appendChild(flag);
+    }
+    panel.appendChild(head);
+
+    var note = document.createElement("p");
+    note.className = "stage-note";
+    note.textContent = "Once the hand's been played, record how many tricks each player actually won. The " + round.cards + " tricks in this hand must all be accounted for.";
+    panel.appendChild(note);
+
+    var list = document.createElement("div");
+    list.className = "seat-list";
+    panel.appendChild(list);
+
+    var ctx = {
+      getValue: function(pIdx){ return trickValues[pIdx]; },
+      setValue: function(pIdx, v){ trickValues[pIdx] = v; rerender(); }
+    };
+
+    function rerender(){
+      list.innerHTML = "";
+      round.order.forEach(function(pIdx, pos){
+        list.appendChild(buildSeatCard(pIdx, pos, roundIdx, "tricks", trickValues[pIdx], ctx));
+      });
+      refreshFooter();
+    }
+
+    var footer = document.createElement("div");
+    footer.className = "panel-footer";
+    var readout = document.createElement("div");
+    readout.className = "tally-readout";
+    var confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "btn gold";
+    confirmBtn.textContent = editingIndex !== null ? "Save Tricks" : "Confirm & Score Round ✓";
+    footer.appendChild(readout);
+    footer.appendChild(confirmBtn);
+    panel.appendChild(footer);
+
+    var errorBox = null;
+
+    function refreshFooter(){
+      var sum = trickValues.reduce(function(a,b){return a+b;}, 0);
+      readout.innerHTML = 'Tricks entered: <span class="mono">' + sum + ' / ' + round.cards + '</span>';
+      if(errorBox){ errorBox.remove(); errorBox = null; }
+      var ok = sum === round.cards;
+      if(!ok){
+        errorBox = document.createElement("div");
+        errorBox.className = "error-msg";
+        errorBox.textContent = sum < round.cards
+          ? ("Still " + (round.cards - sum) + " trick" + ((round.cards-sum)===1?"":"s") + " unaccounted for.")
+          : ("That's " + (sum - round.cards) + " trick" + ((sum-round.cards)===1?"":"s") + " too many — only " + round.cards + " were in play.");
+        panel.appendChild(errorBox);
+      }
+      confirmBtn.disabled = !ok;
+    }
+
+    confirmBtn.addEventListener("click", function(){
+      round.tricks = trickValues.slice();
+      round.status = "done";
+      recomputeRoundScores(roundIdx);
+      if(editingIndex !== null){
+        editingIndex = null;
+        editStep = "bid";
+      }
+      save();
+      renderGame();
+    });
+
+    rerender();
+  }
+
+  function recomputeRoundScores(roundIdx){
+    var round = state.rounds[roundIdx];
+    round.scores = round.bids.map(function(b, i){ return scoreFor(b, round.tricks[i]); });
+  }
+
+  // ---------------- shared: big +/- stepper control ----------------
+  function buildBigStepper(value, min, max, onChange, disabled){
+    var wrap = document.createElement("div");
+    wrap.className = "big-stepper";
+
+    var minus = document.createElement("button");
+    minus.type = "button";
+    minus.setAttribute("aria-label", "Decrease");
+    minus.textContent = "−";
+    minus.disabled = disabled || value <= min;
+    minus.addEventListener("click", function(){ onChange(value - 1); });
+
+    var valEl = document.createElement("span");
+    valEl.className = "value mono" + (disabled ? " forced" : "");
+    valEl.textContent = value;
+
+    var plus = document.createElement("button");
+    plus.type = "button";
+    plus.setAttribute("aria-label", "Increase");
+    plus.textContent = "+";
+    plus.disabled = disabled || value >= max;
+    plus.addEventListener("click", function(){ onChange(value + 1); });
+
+    wrap.appendChild(minus);
+    wrap.appendChild(valEl);
+    wrap.appendChild(plus);
+    return wrap;
+  }
+
+  // ---------------- deal panel: bidding stage — live call-and-response ----------------
+  function renderBiddingLive(panel, roundIdx){
+    var round = state.rounds[roundIdx];
+    var order = round.order;
+    var n = order.length;
+    var lockedBids = [];   // values locked so far, parallel to order[0..callIndex-1]
+    var callIndex = 0;
+    var activeValue = 0;
+
+    var head = document.createElement("div");
+    head.className = "deal-panel-head";
+    var h2 = document.createElement("h2");
+    h2.textContent = "Call your hands";
+    head.appendChild(h2);
+    panel.appendChild(head);
+
+    var note = document.createElement("p");
+    note.className = "stage-note";
+    note.textContent = "Each of the " + round.cards + " card" + (round.cards===1?"":"s") + " goes out, then every player calls their bid in turn. Whoever closes the bidding can't call the number that would make all the bids add up to " + round.cards + ".";
+    panel.appendChild(note);
+
+    var readoutWrap = document.createElement("div");
+    readoutWrap.className = "call-readout";
+    panel.appendChild(readoutWrap);
+
+    var activeWrap = document.createElement("div");
+    panel.appendChild(activeWrap);
+
+    var pendingWrap = document.createElement("div");
+    pendingWrap.className = "pending-list";
+    panel.appendChild(pendingWrap);
+
+    function sumLocked(){ return lockedBids.reduce(function(a,b){return a+b;}, 0); }
+
+    function renderReadout(){
+      readoutWrap.innerHTML = "";
+      var eyebrow = document.createElement("div");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = "Called so far";
+      if(callIndex === 0){
+        var empty = document.createElement("div");
+        empty.className = "call-readout-empty";
+        empty.textContent = state.players[order[0]].name + " calls first — no bids yet.";
+        readoutWrap.appendChild(empty);
+        return;
+      }
+      readoutWrap.appendChild(eyebrow);
+      var line = document.createElement("div");
+      line.className = "call-readout-line";
+      for(var i=0;i<callIndex;i++){
+        var pIdx = order[i];
+        var chip = document.createElement("span");
+        chip.className = "call-chip";
+        chip.innerHTML = '<span class="nm">' + esc(state.players[pIdx].name) + '</span><span class="val mono">' + lockedBids[i] + '</span>';
+        line.appendChild(chip);
+      }
+      readoutWrap.appendChild(line);
+    }
+
+    function renderActive(){
+      activeWrap.innerHTML = "";
+      var pos = callIndex;
+      var pIdx = order[pos];
+      var isCloser = pos === n - 1;
+      var maxVal = round.cards;
+      var forbidden = isCloser ? (round.cards - sumLocked()) : -1;
+      var invalid = isCloser && forbidden >= 0 && forbidden <= maxVal && activeValue === forbidden;
+
+      var card = document.createElement("div");
+      card.className = "active-call-card" + (invalid ? " invalid" : "");
+
+      var eyebrow = document.createElement("div");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = "Now calling";
+      card.appendChild(eyebrow);
+
+      var who = document.createElement("div");
+      who.className = "who";
+      who.innerHTML = '<span class="order-num mono">' + (pos+1) + '.</span><span class="nm display">' + esc(state.players[pIdx].name) + '</span>' + (isCloser ? '<span class="closer-tag">Closes the bidding</span>' : '');
+      card.appendChild(who);
+
+      if(isCloser && !settings.seenCloserTip){
+        var tip = document.createElement("div");
+        tip.className = "closer-tip";
+        var tipText = document.createElement("span");
+        tipText.textContent = "As closer, " + state.players[pIdx].name + " can't call a number that brings the table's bids to exactly " + round.cards + " — someone has to miss.";
+        var tipDismiss = document.createElement("button");
+        tipDismiss.type = "button";
+        tipDismiss.className = "closer-tip-dismiss";
+        tipDismiss.textContent = "Got it";
+        tipDismiss.addEventListener("click", function(){
+          settings.seenCloserTip = true;
+          saveSettings(settings);
+          renderActive();
+        });
+        tip.appendChild(tipText);
+        tip.appendChild(tipDismiss);
+        card.appendChild(tip);
+      }
+
+      card.appendChild(buildBigStepper(activeValue, 0, maxVal, function(v){
+        activeValue = v;
+        renderActive();
+      }, false));
+
+      if(invalid){
+        var warn = document.createElement("div");
+        warn.className = "error-msg";
+        warn.textContent = "Can't call " + forbidden + " — the table's bids would land exactly on " + round.cards + ". Choose a different number.";
+        card.appendChild(warn);
+      }
+
+      var footer = document.createElement("div");
+      footer.className = "active-footer";
+
+      if(callIndex > 0){
+        var backBtn = document.createElement("button");
+        backBtn.type = "button";
+        backBtn.className = "btn ghost";
+        backBtn.textContent = "‹ Back";
+        backBtn.addEventListener("click", function(){
+          callIndex--;
+          activeValue = lockedBids[callIndex];
+          lockedBids.length = callIndex;
+          renderAll();
+        });
+        footer.appendChild(backBtn);
+      }
+
+      var lockBtn = document.createElement("button");
+      lockBtn.type = "button";
+      lockBtn.className = "btn gold";
+      lockBtn.textContent = isCloser ? "Lock In & Confirm Bids →" : "Lock In Call →";
+      lockBtn.disabled = invalid;
+      lockBtn.addEventListener("click", function(){
+        if(isCloser && !settings.seenCloserTip){
+          settings.seenCloserTip = true;
+          saveSettings(settings);
+        }
+        lockedBids[pos] = activeValue;
+        callIndex++;
+        activeValue = 0;
+        if(callIndex >= n){
+          var bidsFull = round.bids.slice();
+          order.forEach(function(idx, i){ bidsFull[idx] = lockedBids[i]; });
+          round.bids = bidsFull;
+          round.status = "tricks";
+          save();
+          renderGame();
+          return;
+        }
+        renderAll();
+      });
+      footer.appendChild(lockBtn);
+
+      card.appendChild(footer);
+      activeWrap.appendChild(card);
+    }
+
+    function renderPending(){
+      pendingWrap.innerHTML = "";
+      for(var pos=callIndex+1; pos<n; pos++){
+        var pIdx = order[pos];
+        var row = document.createElement("div");
+        row.className = "pending-row";
+        row.innerHTML = '<span class="order-num mono">' + (pos+1) + '.</span><span class="nm">' + esc(state.players[pIdx].name) + '</span><span class="note">waiting to call</span>';
+        pendingWrap.appendChild(row);
+      }
+    }
+
+    function renderAll(){ renderReadout(); renderActive(); renderPending(); }
+    renderAll();
+  }
+
+  // ---------------- deal panel: tricks stage — live call-and-response ----------------
+  function renderTricksLive(panel, roundIdx){
+    var round = state.rounds[roundIdx];
+    var order = round.order;
+    var n = order.length;
+    var lockedTricks = [];
+    var callIndex = 0;
+    var activeValue = 0;
+
+    var head = document.createElement("div");
+    head.className = "deal-panel-head";
+    var h2 = document.createElement("h2");
+    h2.textContent = "Log the tricks won";
+    head.appendChild(h2);
+    panel.appendChild(head);
+
+    var note = document.createElement("p");
+    note.className = "stage-note";
+    note.textContent = "Go around the table and record tricks won. The last count fills in on its own, since all " + round.cards + " trick" + (round.cards===1?"":"s") + " must be accounted for.";
+    panel.appendChild(note);
+
+    var readoutWrap = document.createElement("div");
+    readoutWrap.className = "call-readout";
+    panel.appendChild(readoutWrap);
+
+    var activeWrap = document.createElement("div");
+    panel.appendChild(activeWrap);
+
+    var pendingWrap = document.createElement("div");
+    pendingWrap.className = "pending-list";
+    panel.appendChild(pendingWrap);
+
+    function sumLocked(){ return lockedTricks.reduce(function(a,b){return a+b;}, 0); }
+    function budget(){ return round.cards - sumLocked(); }
+
+    function renderReadout(){
+      readoutWrap.innerHTML = "";
+      var eyebrow = document.createElement("div");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = "Tricks so far";
+      if(callIndex === 0){
+        var empty = document.createElement("div");
+        empty.className = "call-readout-empty";
+        empty.textContent = "No tricks logged yet — " + round.cards + " up for grabs.";
+        readoutWrap.appendChild(empty);
+        return;
+      }
+      readoutWrap.appendChild(eyebrow);
+      var line = document.createElement("div");
+      line.className = "call-readout-line";
+      for(var i=0;i<callIndex;i++){
+        var pIdx = order[i];
+        var chip = document.createElement("span");
+        chip.className = "call-chip";
+        chip.innerHTML = '<span class="nm">' + esc(state.players[pIdx].name) + '</span><span class="val mono">' + lockedTricks[i] + '</span>';
+        line.appendChild(chip);
+      }
+      readoutWrap.appendChild(line);
+    }
+
+    function renderActive(){
+      activeWrap.innerHTML = "";
+      var pos = callIndex;
+      var pIdx = order[pos];
+      var isLast = pos === n - 1;
+      var rem = budget();
+      if(isLast) activeValue = rem;
+      else if(activeValue > rem) activeValue = rem;
+
+      var card = document.createElement("div");
+      card.className = "active-call-card";
+
+      var eyebrow = document.createElement("div");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = "Counting tricks for";
+      card.appendChild(eyebrow);
+
+      var who = document.createElement("div");
+      who.className = "who";
+      who.innerHTML = '<span class="order-num mono">' + (pos+1) + '.</span><span class="nm display">' + esc(state.players[pIdx].name) + '</span>';
+      card.appendChild(who);
+
+      var refNote = document.createElement("div");
+      refNote.className = "ref-note";
+      refNote.textContent = "called " + round.bids[pIdx];
+      card.appendChild(refNote);
+
+      card.appendChild(buildBigStepper(activeValue, 0, rem, function(v){
+        activeValue = v;
+        renderActive();
+      }, isLast));
+
+      if(isLast){
+        var forcedNote = document.createElement("div");
+        forcedNote.className = "forced-note";
+        forcedNote.textContent = "Auto-filled — the tricks in this hand must add up to " + round.cards + ".";
+        card.appendChild(forcedNote);
+      }
+
+      var footer = document.createElement("div");
+      footer.className = "active-footer";
+
+      if(callIndex > 0){
+        var backBtn = document.createElement("button");
+        backBtn.type = "button";
+        backBtn.className = "btn ghost";
+        backBtn.textContent = "‹ Back";
+        backBtn.addEventListener("click", function(){
+          callIndex--;
+          activeValue = lockedTricks[callIndex];
+          lockedTricks.length = callIndex;
+          renderAll();
+        });
+        footer.appendChild(backBtn);
+      }
+
+      var lockBtn = document.createElement("button");
+      lockBtn.type = "button";
+      lockBtn.className = "btn gold";
+      lockBtn.textContent = isLast ? "Lock In & Score Round ✓" : "Lock In Tricks →";
+      lockBtn.addEventListener("click", function(){
+        lockedTricks[pos] = activeValue;
+        callIndex++;
+        activeValue = 0;
+        if(callIndex >= n){
+          var tricksFull = round.tricks.slice();
+          order.forEach(function(idx, i){ tricksFull[idx] = lockedTricks[i]; });
+          round.tricks = tricksFull;
+          round.status = "done";
+          recomputeRoundScores(roundIdx);
+          save();
+          renderGame();
+          return;
+        }
+        renderAll();
+      });
+      footer.appendChild(lockBtn);
+
+      card.appendChild(footer);
+      activeWrap.appendChild(card);
+    }
+
+    function renderPending(){
+      pendingWrap.innerHTML = "";
+      for(var pos=callIndex+1; pos<n; pos++){
+        var pIdx = order[pos];
+        var row = document.createElement("div");
+        row.className = "pending-row";
+        row.innerHTML = '<span class="order-num mono">' + (pos+1) + '.</span><span class="nm">' + esc(state.players[pIdx].name) + '</span><span class="note">called ' + round.bids[pIdx] + ' · waiting</span>';
+        pendingWrap.appendChild(row);
+      }
+    }
+
+    function renderAll(){ renderReadout(); renderActive(); renderPending(); }
+    renderAll();
+  }
+
+  // ---------------- deal panel dispatcher ----------------
+  function renderDealPanel(){
+    var panel = document.getElementById("deal-panel");
+    var pausedBanner = document.getElementById("paused-banner");
+    panel.innerHTML = "";
+    pausedBanner.hidden = true;
+
+    var idx, showBidding;
+
+    if(editingIndex !== null){
+      idx = editingIndex;
+      showBidding = (editStep === "bid");
+    } else {
+      idx = firstIncompleteRoundIndex();
+      var current = state.rounds[idx];
+      if(current.status === "done"){
+        // whole game complete
+        panel.hidden = true;
+        return;
+      }
+      if(viewOnly){
+        panel.hidden = true;
+        pausedBanner.hidden = false;
+        pausedBanner.innerHTML =
+          '<div><div class="eyebrow">Paused for review</div><p>You left off at Round ' + (idx+1) + ' of ' + state.rounds.length + '.</p></div>';
+        var resumeBtn = document.createElement("button");
+        resumeBtn.type = "button";
+        resumeBtn.className = "btn gold";
+        resumeBtn.textContent = "Resume Game →";
+        resumeBtn.addEventListener("click", function(){
+          viewOnly = false;
+          renderGame();
+        });
+        pausedBanner.appendChild(resumeBtn);
+        return;
+      }
+      if(current.status === "pending") current.status = "bidding";
+      showBidding = (current.status === "bidding");
+    }
+    panel.hidden = false;
+
+    if(editingIndex !== null){
+      var cancelRow = document.createElement("div");
+      cancelRow.style.textAlign = "right";
+      cancelRow.style.marginBottom = ".6rem";
+      var cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn ghost";
+      cancelBtn.style.padding = ".4rem .8rem";
+      cancelBtn.style.fontSize = ".68rem";
+      cancelBtn.textContent = "Cancel correction";
+      cancelBtn.addEventListener("click", function(){
+        editingIndex = null;
+        editStep = "bid";
+        renderGame();
+      });
+      cancelRow.appendChild(cancelBtn);
+      panel.appendChild(cancelRow);
+    }
+
+    var isEditing = editingIndex !== null;
+    if(showBidding){
+      isEditing ? renderBiddingEdit(panel, idx) : renderBiddingLive(panel, idx);
+    } else {
+      isEditing ? renderTricksEdit(panel, idx) : renderTricksLive(panel, idx);
+    }
+  }
+
+  // ---------------- ledger ----------------
+  function renderLedger(){
+    var table = document.getElementById("ledger-table");
+    table.innerHTML = "";
+
+    var totals = totalsByPlayer();
+    var maxTotal = Math.max.apply(null, totals);
+    var hasAnyRound = state.rounds.some(function(r){ return r.status === "done"; });
+
+    var thead = document.createElement("thead");
+    var htr = document.createElement("tr");
+    var hRound = document.createElement("th");
+    hRound.className = "round-col";
+    hRound.textContent = "Hand";
+    htr.appendChild(hRound);
+    state.players.forEach(function(p){
+      var th = document.createElement("th");
+      th.textContent = p.name;
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    table.appendChild(thead);
+
+    var tbody = document.createElement("tbody");
+    var currentIdx = firstIncompleteRoundIndex();
+
+    state.rounds.forEach(function(round, i){
+      var tr = document.createElement("tr");
+      if(i === currentIdx && round.status !== "done") tr.classList.add("current-round");
+      tr.addEventListener("click", function(){
+        if(round.status === "done"){
+          editingIndex = i;
+          editStep = "bid";
+          renderGame();
+          document.getElementById("deal-panel").scrollIntoView({behavior:"smooth", block:"start"});
+        }
+      });
+
+      var trump = SUITS[round.trumpIdx];
+      var tdRound = document.createElement("td");
+      tdRound.className = "round-col";
+      tdRound.innerHTML = '<span class="mono">' + round.cards + '</span> <span class="trump-cell ' + trump.cls + '">' + trump.glyph + '</span>';
+      tr.appendChild(tdRound);
+
+      state.players.forEach(function(p, pIdx){
+        var td = document.createElement("td");
+        if(round.status === "done"){
+          td.innerHTML = '<div class="cell-score">' + round.scores[pIdx] + '</div><div class="cell-bidwon">' + round.bids[pIdx] + ' bid · ' + round.tricks[pIdx] + ' won</div>';
+        } else {
+          td.innerHTML = '<span class="cell-bidwon">—</span>';
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+
+    if(hasAnyRound){
+      var tfoot = document.createElement("tfoot");
+      var ftr = document.createElement("tr");
+      var ftdLabel = document.createElement("td");
+      ftdLabel.className = "round-col";
+      ftdLabel.textContent = "Total";
+      ftr.appendChild(ftdLabel);
+      totals.forEach(function(t, i){
+        var td = document.createElement("td");
+        td.textContent = t;
+        if(t === maxTotal && maxTotal > 0) td.classList.add("leader-name");
+        ftr.appendChild(td);
+      });
+      tfoot.appendChild(ftr);
+      table.appendChild(tfoot);
+    }
+  }
+
+  // ---------------- header / finale ----------------
+  function renderHeader(){
+    var idx = Math.min(editingIndex !== null ? editingIndex : firstIncompleteRoundIndex(), state.rounds.length-1);
+    var round = state.rounds[idx];
+    var trump = SUITS[round.trumpIdx];
+    var complete = state.rounds[state.rounds.length-1].status === "done";
+
+    document.getElementById("round-pill").innerHTML = "Round <span>" + (idx+1) + "</span> of " + state.rounds.length;
+    document.getElementById("trump-badge").innerHTML = '<span class="glyph ' + trump.cls + '" style="color:inherit">' + trump.glyph + '</span><span>' + trump.plural + ' trump</span>';
+    document.getElementById("cards-badge").textContent = round.cards + " card" + (round.cards===1?"":"s") + " this hand";
+
+    var doneCount = state.rounds.filter(function(r){ return r.status === "done"; }).length;
+    document.getElementById("progress-fill").style.width = Math.round(100*doneCount/state.rounds.length) + "%";
+
+    var finale = document.getElementById("finale-banner");
+    if(complete && editingIndex === null){
+      var totals = totalsByPlayer();
+      var maxTotal = Math.max.apply(null, totals);
+      var winners = state.players.filter(function(p,i){ return totals[i] === maxTotal; }).map(function(p){ return esc(p.name); });
+      finale.hidden = false;
+      finale.className = "finale-banner";
+      finale.innerHTML = '<div class="eyebrow">Final Deal Played</div><h2>' + winners.join(" &amp; ") + ' win' + (winners.length===1?"s":"") + ' the table</h2><p>' + maxTotal + ' points across ' + state.rounds.length + ' hands. Tap any round below to review or correct it.</p>';
+    } else {
+      finale.hidden = true;
+    }
+  }
+
+  // ---------------- standings podium ----------------
+  function computeStandings(){
+    var totals = totalsByPlayer();
+    var ranked = state.players.map(function(p, i){ return {name:p.name, total:totals[i]}; });
+    ranked.sort(function(a,b){ return b.total - a.total; });
+    var rank = 1;
+    for(var i=0;i<ranked.length;i++){
+      if(i > 0 && ranked[i].total < ranked[i-1].total) rank = i + 1;
+      ranked[i].rank = rank;
+    }
+    return ranked;
+  }
+
+  function renderStandings(){
+    var section = document.getElementById("standings-section");
+    var hasAnyRound = state.rounds.some(function(r){ return r.status === "done"; });
+
+    if(state.players.length <= 2 || !hasAnyRound){
+      section.hidden = true;
+      section.innerHTML = "";
+      return;
+    }
+
+    var standings = computeStandings().filter(function(s){ return s.rank <= 3; });
+
+    section.hidden = false;
+    section.innerHTML = "";
+
+    var head = document.createElement("div");
+    head.className = "standings-head";
+    head.innerHTML = '<h2>Top of the Table</h2><div class="eyebrow">Running standings</div>';
+    section.appendChild(head);
+
+    var row = document.createElement("div");
+    row.className = "podium-row";
+    standings.forEach(function(s){
+      var card = document.createElement("div");
+      card.className = "podium-card rank-" + s.rank;
+      card.innerHTML =
+        '<div class="rank-row"><span class="rank-badge rank-' + s.rank + '">' + s.rank + '</span></div>' +
+        '<div class="pname">' + esc(s.name) + '</div>' +
+        '<div class="pscore mono">' + s.total + '</div>';
+      row.appendChild(card);
+    });
+    section.appendChild(row);
+  }
+
+  function renderGame(){
+    renderHeader();
+    renderDealPanel();
+    renderStandings();
+    renderLedger();
+  }
+
+  // ---------------- boot ----------------
+  initModal();
+  initSettings();
+  initHowTo();
+  initWelcome();
+
+  document.getElementById("home-new-game-btn").addEventListener("click", showSetupScreen);
+  document.getElementById("home-settings-btn").addEventListener("click", showSettings);
+  document.getElementById("setup-home-btn").addEventListener("click", showHomeScreen);
+  document.getElementById("game-home-btn").addEventListener("click", showHomeScreen);
+  document.getElementById("game-settings-btn").addEventListener("click", showSettings);
+  document.getElementById("home-howto-btn").addEventListener("click", showHowTo);
+  document.getElementById("settings-howto-btn").addEventListener("click", showHowTo);
+
+  settings = loadSettings();
+  if(!settings.theme) settings.theme = "system";
+  applyTheme(settings.theme);
+
+  games = loadGames();
+  showHomeScreen();
+
+  if(!settings.welcomed){
+    if(games.length === 0){
+      // A genuinely new table — no games saved yet, and never dismissed the welcome before.
+      showWelcome();
+    } else {
+      // Someone updating from an older version with games already on this device —
+      // they're not new, so just note it and stay quiet rather than popping up unasked.
+      settings.welcomed = true;
+      saveSettings(settings);
+    }
+  }
+})();
+</script>
+</body>
+</html>
